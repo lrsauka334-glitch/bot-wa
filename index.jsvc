@@ -1,0 +1,39 @@
+const { default: makeWASocket, useMultiFileAuthState } = require('@whiskeysockets/baileys')
+const qrcode = require('qrcode-terminal')
+
+async function startBot() {
+    const { state, saveCreds } = await useMultiFileAuthState('session')
+    const sock = makeWASocket({
+        auth: state,
+        printQRInTerminal: true
+    })
+
+    sock.ev.on('creds.update', saveCreds)
+
+    sock.ev.on('connection.update', (update) => {
+        const { connection, qr } = update
+        if(qr) qrcode.generate(qr, {small: true})
+        if(connection === 'open') {
+            console.log('Bot udah nyala woy! Scan QR berhasil 🔥')
+        }
+    })
+
+    sock.ev.on('messages.upsert', async ({ messages }) => {
+        const msg = messages[0]
+        if(!msg.message || msg.key.fromMe) return
+
+        const teks = msg.message.conversation || msg.message.extendedTextMessage?.text
+        const dari = msg.key.remoteJid
+
+        if(teks?.toLowerCase() === 'ping') {
+            await sock.sendMessage(dari, { text: 'Pong! Bot aktif woy 🔥' })
+        }
+        if(teks?.toLowerCase() === 'menu') {
+            await sock.sendMessage(dari, { text: '*MENU BOT*\n1. Ketik ping\n2. Ketik halo\n\nBot polosan by lu' })
+        }
+        if(teks?.toLowerCase() === 'halo') {
+            await sock.sendMessage(dari, { text: 'Halo juga bro, bot udah jadi nih' })
+        }
+    })
+}
+
